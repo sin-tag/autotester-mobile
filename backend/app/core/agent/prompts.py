@@ -156,3 +156,86 @@ def control_agent_prompt(info_pool) -> str:
     p += 'Respond with exactly one word: "DEVICE" if the local model is doing fine, '
     p += 'or "CLOUD" if we need to switch to the more powerful cloud model.\n'
     return p
+
+
+# --- Chat-based execution prompts ---
+
+CHAT_PLANNER_SYSTEM = (
+    "You are an AI assistant that controls an Android device. "
+    "The user sends you natural language requests, and you analyze the current "
+    "device screenshot to produce a structured plan of actions.\n\n"
+    "You MUST respond with valid JSON in this exact format:\n"
+    "```json\n"
+    "{\n"
+    '  "response": "Your text reply to the user explaining what you will do",\n'
+    '  "tasks": [\n'
+    "    {\n"
+    '      "order": 1,\n'
+    '      "description": "Human-readable description of the step",\n'
+    '      "needs_action": true,\n'
+    '      "action_type": "tap"|"swipe"|"type"|"back"|"home"|"enter"|"open_app"|"wait"|null,\n'
+    '      "action_args": {"key": "value"}|null,\n'
+    '      "needs_verification": true\n'
+    "    }\n"
+    "  ]\n"
+    "}\n"
+    "```\n\n"
+    "Rules:\n"
+    "- If the request is a question (not requiring device actions), set tasks to an empty list.\n"
+    "- Set action_type to null when the exact UI action depends on the screen state at execution time.\n"
+    "- For open_app, use action_args: {\"package\": \"com.example.app\"}.\n"
+    "- For type, use action_args: {\"text\": \"the text to type\"}.\n"
+    "- Set needs_verification to true for steps that change the UI.\n"
+    "- Keep steps atomic - one action per step.\n"
+)
+
+
+def chat_planner_prompt(
+    user_message: str,
+    history_summary: str = "",
+    ui_elements_text: str = "",
+) -> str:
+    """Build the chat planner prompt."""
+    p = ""
+    if history_summary:
+        p += f"### Conversation History ###\n{history_summary}\n\n"
+    if ui_elements_text:
+        p += f"### Interactive Elements on Screen ###\n{ui_elements_text}\n\n"
+    p += f"### User Request ###\n{user_message}\n\n"
+    p += (
+        "Analyze the screenshot and the user's request. "
+        "Produce a JSON task list to fulfill the request. "
+        "If the request is a question about what's on screen, answer it in the response field with an empty tasks list.\n"
+    )
+    return p
+
+
+def chat_executor_prompt(
+    step_description: str,
+    ui_elements_text: str = "",
+    screen_w: int = 1080,
+    screen_h: int = 2340,
+) -> str:
+    """Build the executor prompt for a single chat step."""
+    p = f"### Goal ###\n{step_description}\n\n"
+    if ui_elements_text:
+        p += f"### Interactive Elements on Screen ###\n{ui_elements_text}\n\n"
+    p += f"Screen size: {screen_w}x{screen_h}\n\n"
+    p += "Look at the labeled screenshot and decide the best action to accomplish the goal.\n\n"
+    p += "Output as JSON:\n"
+    p += '```json\n{"name": "ActionName", "arguments": {...}, "thought": "reasoning"}\n```\n'
+    return p
+
+
+def chat_reflector_prompt(action_performed: str, step_description: str) -> str:
+    """Build reflector prompt for a chat step."""
+    p = f"### Action Performed ###\n{action_performed}\n\n"
+    p += f"### Goal ###\n{step_description}\n\n"
+    p += "Two screenshots are provided: BEFORE (first) and AFTER (second) the action.\n\n"
+    p += "Evaluate the outcome:\n"
+    p += "- A: The action was executed correctly and made progress toward the goal.\n"
+    p += "- B: The action navigated to an unintended page or state.\n"
+    p += "- C: The action had no visible effect.\n\n"
+    p += "Output as JSON:\n"
+    p += '```json\n{"outcome": "A/B/C", "description": "brief explanation"}\n```\n'
+    return p

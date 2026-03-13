@@ -1,9 +1,12 @@
 from fastapi import APIRouter
 
-from app.api.v1 import cicd, cost_tracking, devices, llm_config, system, test_cases, test_runs, ws
+from app.api.v1 import auth, chat, cicd, cost_tracking, devices, llm_config, system, teams, test_cases, test_runs, ws
 
 api_router = APIRouter()
 
+api_router.include_router(auth.router, prefix="/auth", tags=["auth"])
+api_router.include_router(chat.router, prefix="/chat", tags=["chat"])
+api_router.include_router(teams.router, prefix="/teams", tags=["teams"])
 api_router.include_router(system.router, prefix="/system", tags=["system"])
 api_router.include_router(devices.router, prefix="/devices", tags=["devices"])
 api_router.include_router(llm_config.router, prefix="/llm-config", tags=["llm-config"])

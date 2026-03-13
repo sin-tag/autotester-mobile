@@ -44,3 +44,25 @@ async def ensure_indexes() -> None:
         [("status", 1), ("created_at", -1)],
         name="test_runs_status",
     )
+
+    # Users: unique email and username
+    await db.users.create_index([("email", 1)], unique=True, name="users_email")
+    await db.users.create_index([("username", 1)], unique=True, name="users_username")
+
+    # Chat sessions: by user, by status
+    await db.chat_sessions.create_index(
+        [("user_id", 1), ("created_at", -1)],
+        name="chat_sessions_user",
+    )
+
+    # Chat messages: by session, ordered by time
+    await db.chat_messages.create_index(
+        [("session_id", 1), ("created_at", 1)],
+        name="chat_messages_session",
+    )
+
+    # Teams: by member user_id
+    await db.teams.create_index(
+        [("members.user_id", 1)],
+        name="teams_members",
+    )

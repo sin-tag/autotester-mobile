@@ -3,7 +3,7 @@ services:
     image: mongo:7.0
     container_name: atm-mongodb
     ports:
-      - "27017:27017"
+      - "27018:27017"
     volumes:
       - mongo-data:/data/db
     environment:
@@ -13,6 +13,46 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: atm-backend
+    ports:
+      - "8026:8026"
+    volumes:
+      - ./storage:/app/storage
+    environment:
+      ATM_HOST: "0.0.0.0"
+      ATM_PORT: "8026"
+      ATM_MONGODB_URL: "mongodb://mongodb:27017"
+      ATM_MONGODB_DB_NAME: "autotester_mobile"
+      ATM_ADB_PATH: "adb"
+      ATM_CORS_ORIGINS: '["http://localhost:3018"]'
+      ATM_JWT_SECRET_KEY: "${ATM_JWT_SECRET_KEY:-change-me-in-production-use-a-random-secret}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+    depends_on:
+      mongodb:
+        condition: service_healthy
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: "http://localhost:8026/api/v1"
+        NEXT_PUBLIC_WS_URL: "ws://localhost:8026/api/v1"
+    container_name: atm-frontend
+    ports:
+      - "3018:3018"
+    environment:
+      PORT: "3018"
+      HOSTNAME: "0.0.0.0"
+    depends_on:
+      - backend
 
 volumes:
   mongo-data:
